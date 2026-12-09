@@ -28,7 +28,7 @@ class DockAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val app = items.getOrNull(position)
-        holder.itemView.background = if (position == highlighted) glowBg() else null
+        holder.itemView.background = if (position == highlighted) glowBg(holder.itemView) else null
         if (app == null) {
             holder.icon.setImageDrawable(null)
             holder.icon.visibility = View.INVISIBLE
@@ -69,8 +69,8 @@ class DockAdapter(
 
     fun clearHighlight() = setHighlight(-1)
 
-    private fun glowBg(): GradientDrawable {
-        val d = resources.displayMetrics.density
+    private fun glowBg(view: View): GradientDrawable {
+        val d = view.resources.displayMetrics.density
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 18 * d
