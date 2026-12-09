@@ -39,6 +39,16 @@ class SettingsActivity : AppCompatActivity() {
             prefs.homeColumns = v
         })
 
+        val seekHomeRows = findViewById<SeekBar>(R.id.seekHomeRows)
+        val valHomeRows = findViewById<TextView>(R.id.valHomeRows)
+        seekHomeRows.progress = (prefs.homeRows - 3).coerceIn(0, 4)
+        valHomeRows.text = prefs.homeRows.toString()
+        seekHomeRows.setOnSeekBarChangeListener(simpleListener { p ->
+            val v = p + 3
+            valHomeRows.text = v.toString()
+            prefs.homeRows = v
+        })
+
         val seekColumns = findViewById<SeekBar>(R.id.seekColumns)
         val valColumns = findViewById<TextView>(R.id.valColumns)
         seekColumns.progress = (prefs.columns - 3).coerceIn(0, 4)

@@ -4,6 +4,9 @@ import android.content.Context
 
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("deluxe_prefs", Context.MODE_PRIVATE)
+    private val dockCells = 5
+
+    init { migrateIfNeeded() }
 
     var columns: Int
         get() = sp.getInt("columns", 4)
@@ -11,7 +14,14 @@ class Prefs(context: Context) {
 
     var homeColumns: Int
         get() = sp.getInt("home_columns", 4)
-        set(v) = sp.edit().putInt("home_columns", v).apply()
+        set(v) { sp.edit().putInt("home_columns", v).apply(); normalizeHome() }
+
+    var homeRows: Int
+        get() = sp.getInt("home_rows", 5)
+        set(v) { sp.edit().putInt("home_rows", v).apply(); normalizeHome() }
+
+    val homeCellCount: Int get() = homeColumns * homeRows
+    val dockCellCount: Int get() = dockCells
 
     var textSize: Int
         get() = sp.getInt("text_size", 12)
@@ -41,67 +51,55 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("animations", true)
         set(v) = sp.edit().putBoolean("animations", v).apply()
 
-    var pinned: MutableList<String>
-        get() = (sp.getString("pinned", "") ?: "")
-            .split("\n").filter { it.isNotBlank() }.toMutableList()
-        set(v) = sp.edit().putString("pinned", v.joinToString("\n")).apply()
+    // ---- Home slots ("" = celda vacía) ----
+    var homeSlots: MutableList<String>
+        get() = readSlots("home_slots", homeCellCount)
+        set(v) = sp.edit().putString("home_slots", v.joinToString("\n")).apply()
 
-    fun isPinned(pkg: String): Boolean = pinned.contains(pkg)
+    // ---- Dock slots ("" = celda vacía) ----
+    var dockSlots: MutableList<String>
+        get() = readSlots("dock_slots", dockCellCount)
+        set(v) = sp.edit().putString("dock_slots", v.joinToString("\n")).apply()
 
-    fun togglePin(pkg: String): Boolean {
-        val list = pinned
-        val added = if (list.contains(pkg)) {
-            list.remove(pkg); false
-        } else {
-            list.add(pkg); true
+    fun isPinned(pkg: String): Boolean = homeSlots.contains(pkg)
+    fun isDocked(pkg: String): Boolean = dockSlots.contains(pkg)
+
+    private fun readSlots(key: String, size: Int): MutableList<String> {
+        val raw = sp.getString(key, "") ?: ""
+        val list = if (raw.isEmpty()) mutableListOf() else raw.split("\n").toMutableList()
+        while (list.size < size) list.add("")
+        while (list.size > size) {
+            val removed = list.removeAt(list.size - 1)
+            if (removed.isNotEmpty()) {
+                val e = list.indexOf("")
+                if (e >= 0) list[e] = removed
+            }
         }
-        pinned = list
-        return added
+        return list
     }
 
-    fun removePin(pkg: String) {
-        val list = pinned
-        if (list.remove(pkg)) pinned = list
+    private fun normalizeHome() {
+        // fuerza reajuste del tamaño al cambiar columnas/filas
+        homeSlots = homeSlots
     }
 
-    var dock: MutableList<String>
-        get() = (sp.getString("dock", "") ?: "")
-            .split("\n").filter { it.isNotBlank() }.toMutableList()
-        set(v) = sp.edit().putString("dock", v.joinToString("\n")).apply()
+    private fun migrateIfNeeded() {
+        if (sp.getBoolean("migrated_v2", false)) return
+        // migrar antiguo formato de listas (pinned/dock) a celdas
+        val oldPinned = (sp.getString("pinned", "") ?: "").split("\n").filter { it.isNotBlank() }
+        val oldDock = (sp.getString("dock", "") ?: "").split("\n").filter { it.isNotBlank() }
 
-    fun isDocked(pkg: String): Boolean = dock.contains(pkg)
-
-    fun toggleDock(pkg: String): Boolean {
-        val list = dock
-        val added = if (list.contains(pkg)) {
-            list.remove(pkg); false
-        } else {
-            list.add(pkg); true
+        if (!sp.contains("home_slots") && oldPinned.isNotEmpty()) {
+            val size = homeColumns * homeRows
+            val slots = MutableList(size) { "" }
+            oldPinned.take(size).forEachIndexed { i, pkg -> slots[i] = pkg }
+            sp.edit().putString("home_slots", slots.joinToString("\n")).apply()
         }
-        dock = list
-        return added
-    }
-
-    fun removeDock(pkg: String) {
-        val list = dock
-        if (list.remove(pkg)) dock = list
-    }
-
-    fun movePinned(from: Int, to: Int) {
-        val list = pinned
-        if (from in list.indices && to in list.indices) {
-            val item = list.removeAt(from)
-            list.add(to, item)
-            pinned = list
+        if (!sp.contains("dock_slots") && oldDock.isNotEmpty()) {
+            val slots = MutableList(dockCells) { "" }
+            oldDock.take(dockCells).forEachIndexed { i, pkg -> slots[i] = pkg }
+            sp.edit().putString("dock_slots", slots.joinToString("\n")).apply()
         }
-    }
-
-    fun moveDock(from: Int, to: Int) {
-        val list = dock
-        if (from in list.indices && to in list.indices) {
-            val item = list.removeAt(from)
-            list.add(to, item)
-            dock = list
-        }
+        sp.edit().putBoolean("migrated_v2", true).apply()
     }
 }

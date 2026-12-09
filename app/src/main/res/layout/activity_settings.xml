@@ -40,6 +40,24 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:text="@string/home_rows"
+            android:textColor="#DDFFFFFF"
+            android:textSize="14sp" />
+        <SeekBar
+            android:id="@+id/seekHomeRows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="4" />
+        <TextView
+            android:id="@+id/valHomeRows"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#7C9CFF"
+            android:paddingBottom="14dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:text="@string/grid_columns"
             android:textColor="#DDFFFFFF"
             android:textSize="14sp" />

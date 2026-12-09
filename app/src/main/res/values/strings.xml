@@ -20,4 +20,5 @@
     <string name="animations">Animaciones</string>
     <string name="unpin">Quitar del inicio</string>
     <string name="pin">Fijar en el inicio</string>
+    <string name="home_rows">Filas del inicio</string>
 </resources>
