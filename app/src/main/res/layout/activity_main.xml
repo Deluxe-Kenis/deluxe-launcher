@@ -63,10 +63,21 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:paddingBottom="12dp"
+            android:paddingBottom="8dp"
             android:text="@string/home_hint"
             android:textColor="#88FFFFFF"
             android:textSize="12sp" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/dockList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/dock_bg"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="6dp" />
 
         <LinearLayout
             android:layout_width="match_parent"

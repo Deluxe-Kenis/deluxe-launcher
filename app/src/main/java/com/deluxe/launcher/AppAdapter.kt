@@ -13,7 +13,7 @@ class AppAdapter(
     private val prefs: Prefs,
     private val isHome: Boolean,
     private val onClick: (AppEntry, View) -> Unit,
-    private val onLongClick: (AppEntry) -> Unit
+    private val onLongClick: (AppEntry, View) -> Unit
 ) : RecyclerView.Adapter<AppAdapter.VH>() {
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
@@ -35,10 +35,10 @@ class AppAdapter(
         val pinned = prefs.isPinned(item.packageName)
         holder.label.setTextColor(if (isHome || pinned) prefs.accent else Color.WHITE)
         holder.itemView.alpha = 1f
-        holder.itemView.scaleX = 1f
-        holder.itemView.scaleY = 1f
+        holder.itemView.scaleX = if (position == draggedPos) 1.12f else 1f
+        holder.itemView.scaleY = if (position == draggedPos) 1.12f else 1f
         holder.itemView.setOnClickListener { onClick(item, holder.icon) }
-        holder.itemView.setOnLongClickListener { onLongClick(item); true }
+        holder.itemView.setOnLongClickListener { onLongClick(item, holder.itemView); true }
     }
 
     override fun getItemCount(): Int = items.size
@@ -46,5 +46,21 @@ class AppAdapter(
     fun update(newItems: List<AppEntry>) {
         items = newItems
         notifyDataSetChanged()
+    }
+
+    fun itemAt(pos: Int): AppEntry? = items.getOrNull(pos)
+
+    fun currentItems(): List<AppEntry> = items
+
+    var draggedPos = -1
+
+    fun onItemMove(from: Int, to: Int) {
+        val list = items.toMutableList()
+        if (from in list.indices && to in list.indices) {
+            val item = list.removeAt(from)
+            list.add(to, item)
+            items = list
+            notifyItemMoved(from, to)
+        }
     }
 }

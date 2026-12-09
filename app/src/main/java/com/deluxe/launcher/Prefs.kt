@@ -63,4 +63,45 @@ class Prefs(context: Context) {
         val list = pinned
         if (list.remove(pkg)) pinned = list
     }
+
+    var dock: MutableList<String>
+        get() = (sp.getString("dock", "") ?: "")
+            .split("\n").filter { it.isNotBlank() }.toMutableList()
+        set(v) = sp.edit().putString("dock", v.joinToString("\n")).apply()
+
+    fun isDocked(pkg: String): Boolean = dock.contains(pkg)
+
+    fun toggleDock(pkg: String): Boolean {
+        val list = dock
+        val added = if (list.contains(pkg)) {
+            list.remove(pkg); false
+        } else {
+            list.add(pkg); true
+        }
+        dock = list
+        return added
+    }
+
+    fun removeDock(pkg: String) {
+        val list = dock
+        if (list.remove(pkg)) dock = list
+    }
+
+    fun movePinned(from: Int, to: Int) {
+        val list = pinned
+        if (from in list.indices && to in list.indices) {
+            val item = list.removeAt(from)
+            list.add(to, item)
+            pinned = list
+        }
+    }
+
+    fun moveDock(from: Int, to: Int) {
+        val list = dock
+        if (from in list.indices && to in list.indices) {
+            val item = list.removeAt(from)
+            list.add(to, item)
+            dock = list
+        }
+    }
 }

@@ -11,11 +11,13 @@ import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.widget.EditText
 import android.widget.ImageButton
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -27,8 +29,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var allApps: List<AppEntry>
     private lateinit var appsAdapter: AppAdapter
     private lateinit var homeAdapter: AppAdapter
+    private lateinit var dockAdapter: DockAdapter
     private lateinit var appsList: RecyclerView
     private lateinit var homeGrid: RecyclerView
+    private lateinit var dockList: RecyclerView
     private lateinit var searchBox: EditText
     private lateinit var root: android.widget.FrameLayout
     private lateinit var homeLayer: View
@@ -49,6 +53,7 @@ class MainActivity : AppCompatActivity() {
         searchBox = findViewById(R.id.searchBox)
         appsList = findViewById(R.id.appsList)
         homeGrid = findViewById(R.id.homeGrid)
+        dockList = findViewById(R.id.dockList)
         homeHint = findViewById(R.id.homeHint)
 
         findViewById<TextView>(R.id.dateText).text =
@@ -94,17 +99,71 @@ class MainActivity : AppCompatActivity() {
     private fun setupLists() {
         appsAdapter = AppAdapter(emptyList(), prefs, isHome = false,
             onClick = { app, _ -> launchApp(app) },
-            onLongClick = { app -> togglePin(app) })
+            onLongClick = { app, _ -> showDrawerMenu(app) })
         homeAdapter = AppAdapter(emptyList(), prefs, isHome = true,
             onClick = { app, _ -> launchApp(app) },
-            onLongClick = { app -> unpin(app) })
+            onLongClick = { app, _ -> showHomeMenu(app) })
+        dockAdapter = DockAdapter(emptyList(),
+            onClick = { app -> launchApp(app) },
+            onLongClick = { app -> showDockMenu(app) })
+
         appsList.adapter = appsAdapter
         homeGrid.adapter = homeAdapter
+        dockList.adapter = dockAdapter
+
+        attachDragHome()
+        attachDragDock()
+    }
+
+    private fun attachDragHome() {
+        val cb = object : ItemTouchHelper.SimpleCallback(
+            ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT,
+            0
+        ) {
+            override fun onMove(rv: RecyclerView, vh: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
+                homeAdapter.onItemMove(vh.bindingAdapterPosition, target.bindingAdapterPosition)
+                return true
+            }
+            override fun onSwiped(vh: RecyclerView.ViewHolder, dir: Int) {}
+            override fun isLongPressDragEnabled(): Boolean = true
+            override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
+                super.clearView(rv, vh)
+                homeAdapter.draggedPos = -1
+                prefs.pinned = homeAdapter.currentItems().map { it.packageName }.toMutableList()
+            }
+            override fun onSelectedChanged(vh: RecyclerView.ViewHolder?, actionState: Int) {
+                super.onSelectedChanged(vh, actionState)
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && vh != null) {
+                    homeAdapter.draggedPos = vh.bindingAdapterPosition
+                    vh.itemView.animate().scaleX(1.12f).scaleY(1.12f).alpha(0.85f).setDuration(120).start()
+                }
+            }
+        }
+        ItemTouchHelper(cb).attachToRecyclerView(homeGrid)
+    }
+
+    private fun attachDragDock() {
+        val cb = object : ItemTouchHelper.SimpleCallback(
+            ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT, 0
+        ) {
+            override fun onMove(rv: RecyclerView, vh: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
+                dockAdapter.onItemMove(vh.bindingAdapterPosition, target.bindingAdapterPosition)
+                return true
+            }
+            override fun onSwiped(vh: RecyclerView.ViewHolder, dir: Int) {}
+            override fun isLongPressDragEnabled(): Boolean = true
+            override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
+                super.clearView(rv, vh)
+                prefs.dock = dockAdapter.currentItems().map { it.packageName }.toMutableList()
+            }
+        }
+        ItemTouchHelper(cb).attachToRecyclerView(dockList)
     }
 
     private fun applyPrefs() {
         homeGrid.layoutManager = GridLayoutManager(this, prefs.homeColumns.coerceIn(3, 6))
         appsList.layoutManager = GridLayoutManager(this, prefs.columns.coerceIn(3, 7))
+        dockList.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         searchBox.visibility = if (prefs.showSearch) View.VISIBLE else View.GONE
 
         val alpha = (prefs.dim.coerceIn(0, 80) * 255 / 100)
@@ -154,10 +213,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshHome() {
-        val pinnedSet = prefs.pinned
-        val pinnedApps = pinnedSet.mapNotNull { pkg -> allApps.find { it.packageName == pkg } }
+        val pinnedApps = prefs.pinned.mapNotNull { pkg -> allApps.find { it.packageName == pkg } }
         homeAdapter.update(pinnedApps)
         homeHint.visibility = if (pinnedApps.isEmpty()) View.VISIBLE else View.GONE
+
+        val dockApps = prefs.dock.mapNotNull { pkg -> allApps.find { it.packageName == pkg } }
+        dockAdapter.update(dockApps)
+        dockList.visibility = if (dockApps.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun filterApps(query: String) {
@@ -168,19 +230,59 @@ class MainActivity : AppCompatActivity() {
         appsAdapter.update(filtered)
     }
 
-    private fun togglePin(app: AppEntry) {
-        val added = prefs.togglePin(app.packageName)
-        refreshHome()
-        filterApps(searchBox.text?.toString().orEmpty())
-        val msg = if (added) "${app.label} fijado en el inicio" else "${app.label} quitado del inicio"
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    private fun findApp(pkg: String): AppEntry? = allApps.find { it.packageName == pkg }
+
+    private fun showDrawerMenu(app: AppEntry) {
+        val pinned = prefs.isPinned(app.packageName)
+        val docked = prefs.isDocked(app.packageName)
+        val options = arrayListOf<String>()
+        options.add(if (pinned) "Quitar del inicio" else "Fijar en el inicio")
+        options.add(if (docked) "Quitar del dock" else "Añadir al dock")
+        AlertDialog.Builder(this)
+            .setTitle(app.label)
+            .setItems(options.toTypedArray()) { _, which ->
+                when (which) {
+                    0 -> {
+                        val added = prefs.togglePin(app.packageName)
+                        refreshHome()
+                        filterApps(searchBox.text?.toString().orEmpty())
+                        toast(if (added) "${app.label} fijado en el inicio" else "${app.label} quitado del inicio")
+                    }
+                    1 -> {
+                        val added = prefs.toggleDock(app.packageName)
+                        refreshHome()
+                        toast(if (added) "${app.label} añadido al dock" else "${app.label} quitado del dock")
+                    }
+                }
+            }
+            .show()
     }
 
-    private fun unpin(app: AppEntry) {
-        prefs.removePin(app.packageName)
-        refreshHome()
-        Toast.makeText(this, "${app.label} quitado del inicio", Toast.LENGTH_SHORT).show()
+    private fun showHomeMenu(app: AppEntry) {
+        AlertDialog.Builder(this)
+            .setTitle(app.label)
+            .setItems(arrayOf("Quitar del inicio", "Añadir al dock")) { _, which ->
+                when (which) {
+                    0 -> { prefs.removePin(app.packageName); refreshHome(); toast("${app.label} quitado del inicio") }
+                    1 -> { prefs.toggleDock(app.packageName); refreshHome(); toast("${app.label} en el dock") }
+                }
+            }
+            .show()
     }
+
+    private fun showDockMenu(app: AppEntry) {
+        AlertDialog.Builder(this)
+            .setTitle(app.label)
+            .setItems(arrayOf("Quitar del dock", "Fijar en el inicio")) { _, which ->
+                when (which) {
+                    0 -> { prefs.removeDock(app.packageName); refreshHome(); toast("${app.label} quitado del dock") }
+                    1 -> { prefs.togglePin(app.packageName); refreshHome(); toast("${app.label} en el inicio") }
+                }
+            }
+            .show()
+    }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
     private fun openDrawer() {
         if (drawerOpen) return
@@ -216,7 +318,7 @@ class MainActivity : AppCompatActivity() {
     private fun launchApp(app: AppEntry) {
         val intent = packageManager.getLaunchIntentForPackage(app.packageName)
         if (intent == null) {
-            Toast.makeText(this, "No se pudo abrir ${app.label}", Toast.LENGTH_SHORT).show()
+            toast("No se pudo abrir ${app.label}")
             return
         }
         if (drawerOpen) closeDrawer()
@@ -234,7 +336,5 @@ class MainActivity : AppCompatActivity() {
         } else if (searchBox.text.isNotEmpty()) {
             searchBox.setText("")
         }
-        // en el inicio no salimos
     }
-
 }
