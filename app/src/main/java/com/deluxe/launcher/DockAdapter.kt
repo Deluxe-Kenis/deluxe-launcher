@@ -9,7 +9,7 @@ import androidx.recyclerview.widget.RecyclerView
 class DockAdapter(
     private var items: List<AppEntry>,
     private val onClick: (AppEntry) -> Unit,
-    private val onLongClick: (AppEntry) -> Unit
+    private val onLongClick: (AppEntry, View) -> Unit
 ) : RecyclerView.Adapter<DockAdapter.VH>() {
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
@@ -26,7 +26,7 @@ class DockAdapter(
         holder.icon.setImageDrawable(item.icon)
         holder.itemView.alpha = 1f
         holder.itemView.setOnClickListener { onClick(item) }
-        holder.itemView.setOnLongClickListener { onLongClick(item); true }
+        holder.itemView.setOnLongClickListener { onLongClick(item, holder.itemView); true }
     }
 
     override fun getItemCount(): Int = items.size

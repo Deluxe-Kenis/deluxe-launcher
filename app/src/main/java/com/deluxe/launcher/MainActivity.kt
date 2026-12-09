@@ -1,11 +1,13 @@
 package com.deluxe.launcher
 
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.DragEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
@@ -13,10 +15,8 @@ import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.text.SimpleDateFormat
@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
 
     private var drawerOpen = false
     private var touchStartY = 0f
+    private var isDragging = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,65 +100,95 @@ class MainActivity : AppCompatActivity() {
     private fun setupLists() {
         appsAdapter = AppAdapter(emptyList(), prefs, isHome = false,
             onClick = { app, _ -> launchApp(app) },
-            onLongClick = { app, _ -> showDrawerMenu(app) })
+            onLongClick = { app, view ->
+                startAppDrag(view, app.packageName)
+                if (drawerOpen) hideDrawerInstant()
+            })
         homeAdapter = AppAdapter(emptyList(), prefs, isHome = true,
             onClick = { app, _ -> launchApp(app) },
-            onLongClick = { app, _ -> showHomeMenu(app) })
+            onLongClick = { app, view -> startAppDrag(view, app.packageName) })
         dockAdapter = DockAdapter(emptyList(),
             onClick = { app -> launchApp(app) },
-            onLongClick = { app -> showDockMenu(app) })
+            onLongClick = { app, view -> startAppDrag(view, app.packageName) })
 
         appsList.adapter = appsAdapter
         homeGrid.adapter = homeAdapter
         dockList.adapter = dockAdapter
 
-        attachDragHome()
-        attachDragDock()
+        attachDropTarget(homeGrid) { pkg, index -> dropOnHome(pkg, index) }
+        attachDropTarget(dockList) { pkg, index -> dropOnDock(pkg, index) }
+        attachDropTarget(appsList) { pkg, _ -> dropOnDrawer(pkg) }
+        root.setOnDragListener { _, event ->
+            if (event.action == DragEvent.ACTION_DRAG_ENDED) isDragging = false
+            false
+        }
     }
 
-    private fun attachDragHome() {
-        val cb = object : ItemTouchHelper.SimpleCallback(
-            ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT,
-            0
-        ) {
-            override fun onMove(rv: RecyclerView, vh: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
-                homeAdapter.onItemMove(vh.bindingAdapterPosition, target.bindingAdapterPosition)
-                return true
-            }
-            override fun onSwiped(vh: RecyclerView.ViewHolder, dir: Int) {}
-            override fun isLongPressDragEnabled(): Boolean = true
-            override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
-                super.clearView(rv, vh)
-                homeAdapter.draggedPos = -1
-                prefs.pinned = homeAdapter.currentItems().map { it.packageName }.toMutableList()
-            }
-            override fun onSelectedChanged(vh: RecyclerView.ViewHolder?, actionState: Int) {
-                super.onSelectedChanged(vh, actionState)
-                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && vh != null) {
-                    homeAdapter.draggedPos = vh.bindingAdapterPosition
-                    vh.itemView.animate().scaleX(1.12f).scaleY(1.12f).alpha(0.85f).setDuration(120).start()
+    private fun attachDropTarget(rv: RecyclerView, drop: (String, Int) -> Unit) {
+        rv.setOnDragListener { _, event ->
+            when (event.action) {
+                DragEvent.ACTION_DRAG_STARTED -> true
+                DragEvent.ACTION_DROP -> {
+                    val pkg = event.clipData?.getItemAt(0)?.text?.toString()
+                    if (pkg != null) {
+                        val child = rv.findChildViewUnder(event.x, event.y)
+                        val pos = child?.let { rv.getChildAdapterPosition(it) } ?: RecyclerView.NO_POSITION
+                        val index = if (pos == RecyclerView.NO_POSITION) (rv.adapter?.itemCount ?: 0) else pos
+                        drop(pkg, index)
+                    }
+                    isDragging = false
+                    true
                 }
+                DragEvent.ACTION_DRAG_ENDED -> { isDragging = false; true }
+                else -> true
             }
         }
-        ItemTouchHelper(cb).attachToRecyclerView(homeGrid)
     }
 
-    private fun attachDragDock() {
-        val cb = object : ItemTouchHelper.SimpleCallback(
-            ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT, 0
-        ) {
-            override fun onMove(rv: RecyclerView, vh: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
-                dockAdapter.onItemMove(vh.bindingAdapterPosition, target.bindingAdapterPosition)
-                return true
-            }
-            override fun onSwiped(vh: RecyclerView.ViewHolder, dir: Int) {}
-            override fun isLongPressDragEnabled(): Boolean = true
-            override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
-                super.clearView(rv, vh)
-                prefs.dock = dockAdapter.currentItems().map { it.packageName }.toMutableList()
-            }
-        }
-        ItemTouchHelper(cb).attachToRecyclerView(dockList)
+    private fun startAppDrag(view: View, pkg: String) {
+        isDragging = true
+        val data = ClipData.newPlainText("pkg", pkg)
+        view.startDragAndDrop(data, View.DragShadowBuilder(view), pkg, 0)
+    }
+
+    private fun hideDrawerInstant() {
+        drawerOpen = false
+        drawerLayer.visibility = View.GONE
+        searchBox.setText("")
+        homeLayer.alpha = 1f
+        homeLayer.scaleX = 1f
+        homeLayer.scaleY = 1f
+    }
+
+    private fun dropOnHome(pkg: String, index: Int) {
+        val current = homeAdapter.currentItems().map { it.packageName }.toMutableList()
+        val from = current.indexOf(pkg)
+        if (from >= 0) current.removeAt(from)
+        if (prefs.isDocked(pkg)) prefs.removeDock(pkg)
+        var target = if (from in 0 until index) index - 1 else index
+        target = target.coerceIn(0, current.size)
+        current.add(target, pkg)
+        prefs.pinned = current
+        refreshHome()
+    }
+
+    private fun dropOnDock(pkg: String, index: Int) {
+        val current = dockAdapter.currentItems().map { it.packageName }.toMutableList()
+        val from = current.indexOf(pkg)
+        if (from >= 0) current.removeAt(from)
+        if (prefs.isPinned(pkg)) prefs.removePin(pkg)
+        var target = if (from in 0 until index) index - 1 else index
+        target = target.coerceIn(0, current.size)
+        current.add(target, pkg)
+        prefs.dock = current
+        refreshHome()
+    }
+
+    private fun dropOnDrawer(pkg: String) {
+        prefs.removePin(pkg)
+        prefs.removeDock(pkg)
+        refreshHome()
+        toast("App quitada del inicio y del dock")
     }
 
     private fun applyPrefs() {
@@ -180,6 +211,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupGestures() {
         root.setOnTouchListener { _, event ->
+            if (isDragging) return@setOnTouchListener false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { touchStartY = event.y; false }
                 MotionEvent.ACTION_UP -> {
@@ -228,58 +260,6 @@ class MainActivity : AppCompatActivity() {
             it.label.lowercase(Locale.getDefault()).contains(q)
         }
         appsAdapter.update(filtered)
-    }
-
-    private fun findApp(pkg: String): AppEntry? = allApps.find { it.packageName == pkg }
-
-    private fun showDrawerMenu(app: AppEntry) {
-        val pinned = prefs.isPinned(app.packageName)
-        val docked = prefs.isDocked(app.packageName)
-        val options = arrayListOf<String>()
-        options.add(if (pinned) "Quitar del inicio" else "Fijar en el inicio")
-        options.add(if (docked) "Quitar del dock" else "Añadir al dock")
-        AlertDialog.Builder(this)
-            .setTitle(app.label)
-            .setItems(options.toTypedArray()) { _, which ->
-                when (which) {
-                    0 -> {
-                        val added = prefs.togglePin(app.packageName)
-                        refreshHome()
-                        filterApps(searchBox.text?.toString().orEmpty())
-                        toast(if (added) "${app.label} fijado en el inicio" else "${app.label} quitado del inicio")
-                    }
-                    1 -> {
-                        val added = prefs.toggleDock(app.packageName)
-                        refreshHome()
-                        toast(if (added) "${app.label} añadido al dock" else "${app.label} quitado del dock")
-                    }
-                }
-            }
-            .show()
-    }
-
-    private fun showHomeMenu(app: AppEntry) {
-        AlertDialog.Builder(this)
-            .setTitle(app.label)
-            .setItems(arrayOf("Quitar del inicio", "Añadir al dock")) { _, which ->
-                when (which) {
-                    0 -> { prefs.removePin(app.packageName); refreshHome(); toast("${app.label} quitado del inicio") }
-                    1 -> { prefs.toggleDock(app.packageName); refreshHome(); toast("${app.label} en el dock") }
-                }
-            }
-            .show()
-    }
-
-    private fun showDockMenu(app: AppEntry) {
-        AlertDialog.Builder(this)
-            .setTitle(app.label)
-            .setItems(arrayOf("Quitar del dock", "Fijar en el inicio")) { _, which ->
-                when (which) {
-                    0 -> { prefs.removeDock(app.packageName); refreshHome(); toast("${app.label} quitado del dock") }
-                    1 -> { prefs.togglePin(app.packageName); refreshHome(); toast("${app.label} en el inicio") }
-                }
-            }
-            .show()
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
