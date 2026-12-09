@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Deluxe Launcher</string>
+    <string name="settings">Ajustes</string>
+    <string name="search_apps">Buscar apps…</string>
+    <string name="favorites">Favoritos</string>
+    <string name="all_apps">Todas las apps</string>
+    <string name="accent_color">Color de acento</string>
+    <string name="grid_columns">Columnas de la grilla</string>
+    <string name="text_size">Tamaño de texto</string>
+    <string name="show_search">Mostrar barra de búsqueda</string>
+    <string name="dark_theme">Tema oscuro</string>
+    <string name="wallpaper_dim">Oscurecer fondo</string>
+    <string name="about_hint">Toca una app para abrirla. Mantén presionada para agregar/quitar de favoritos.</string>
+    <string name="apply">Aplicar</string>
+    <string name="close">Cerrar</string>
+    <string name="no_apps">No se encontraron apps</string>
+</resources>

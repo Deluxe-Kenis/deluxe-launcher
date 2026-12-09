@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#111318">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/settings"
+            android:textColor="#FFFFFF"
+            android:textSize="26sp"
+            android:fontFamily="sans-serif-medium"
+            android:paddingBottom="18dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/grid_columns"
+            android:textColor="#DDFFFFFF"
+            android:textSize="14sp" />
+        <SeekBar
+            android:id="@+id/seekColumns"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="4" />
+        <TextView
+            android:id="@+id/valColumns"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#7C9CFF"
+            android:paddingBottom="14dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/text_size"
+            android:textColor="#DDFFFFFF"
+            android:textSize="14sp" />
+        <SeekBar
+            android:id="@+id/seekText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="10" />
+        <TextView
+            android:id="@+id/valText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#7C9CFF"
+            android:paddingBottom="14dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/wallpaper_dim"
+            android:textColor="#DDFFFFFF"
+            android:textSize="14sp" />
+        <SeekBar
+            android:id="@+id/seekDim"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="80" />
+        <TextView
+            android:id="@+id/valDim"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#7C9CFF"
+            android:paddingBottom="18dp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switchSearch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/show_search"
+            android:textColor="#FFFFFF"
+            android:paddingVertical="8dp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switchDark"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/dark_theme"
+            android:textColor="#FFFFFF"
+            android:paddingVertical="8dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/accent_color"
+            android:textColor="#DDFFFFFF"
+            android:textSize="14sp"
+            android:paddingTop="16dp"
+            android:paddingBottom="8dp" />
+
+        <LinearLayout
+            android:id="@+id/accentRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/about_hint"
+            android:textColor="#99FFFFFF"
+            android:textSize="13sp"
+            android:paddingTop="28dp" />
+
+        <Button
+            android:id="@+id/btnClose"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="@string/close" />
+    </LinearLayout>
+</ScrollView>
