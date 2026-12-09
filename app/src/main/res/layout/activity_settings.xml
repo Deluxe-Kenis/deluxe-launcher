@@ -22,6 +22,24 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:text="@string/home_columns"
+            android:textColor="#DDFFFFFF"
+            android:textSize="14sp" />
+        <SeekBar
+            android:id="@+id/seekHomeColumns"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="3" />
+        <TextView
+            android:id="@+id/valHomeColumns"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#7C9CFF"
+            android:paddingBottom="14dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:text="@string/grid_columns"
             android:textColor="#DDFFFFFF"
             android:textSize="14sp" />
@@ -82,10 +100,18 @@
             android:paddingVertical="8dp" />
 
         <androidx.appcompat.widget.SwitchCompat
-            android:id="@+id/switchDark"
+            android:id="@+id/switchNames"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/dark_theme"
+            android:text="@string/show_names"
+            android:textColor="#FFFFFF"
+            android:paddingVertical="8dp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switchAnimations"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/animations"
             android:textColor="#FFFFFF"
             android:paddingVertical="8dp" />
 

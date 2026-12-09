@@ -14,4 +14,10 @@
     <string name="apply">Aplicar</string>
     <string name="close">Cerrar</string>
     <string name="no_apps">No se encontraron apps</string>
+    <string name="home_hint">Mantén pulsada una app del cajón para fijarla aquí · Pulsa el botón para abrir el cajón</string>
+    <string name="home_columns">Columnas del inicio</string>
+    <string name="show_names">Mostrar nombres de apps</string>
+    <string name="animations">Animaciones</string>
+    <string name="unpin">Quitar del inicio</string>
+    <string name="pin">Fijar en el inicio</string>
 </resources>

@@ -11,7 +11,8 @@ import androidx.recyclerview.widget.RecyclerView
 class AppAdapter(
     private var items: List<AppEntry>,
     private val prefs: Prefs,
-    private val onClick: (AppEntry) -> Unit,
+    private val isHome: Boolean,
+    private val onClick: (AppEntry, View) -> Unit,
     private val onLongClick: (AppEntry) -> Unit
 ) : RecyclerView.Adapter<AppAdapter.VH>() {
 
@@ -30,10 +31,13 @@ class AppAdapter(
         holder.icon.setImageDrawable(item.icon)
         holder.label.text = item.label
         holder.label.textSize = prefs.textSize.toFloat()
-        val fav = prefs.isFavorite(item.packageName)
-        holder.label.setTextColor(if (fav) prefs.accent else Color.WHITE)
+        holder.label.visibility = if (prefs.showAppNames) View.VISIBLE else View.GONE
+        val pinned = prefs.isPinned(item.packageName)
+        holder.label.setTextColor(if (isHome || pinned) prefs.accent else Color.WHITE)
         holder.itemView.alpha = 1f
-        holder.itemView.setOnClickListener { onClick(item) }
+        holder.itemView.scaleX = 1f
+        holder.itemView.scaleY = 1f
+        holder.itemView.setOnClickListener { onClick(item, holder.icon) }
         holder.itemView.setOnLongClickListener { onLongClick(item); true }
     }
 

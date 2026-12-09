@@ -9,6 +9,10 @@ class Prefs(context: Context) {
         get() = sp.getInt("columns", 4)
         set(v) = sp.edit().putInt("columns", v).apply()
 
+    var homeColumns: Int
+        get() = sp.getInt("home_columns", 4)
+        set(v) = sp.edit().putInt("home_columns", v).apply()
+
     var textSize: Int
         get() = sp.getInt("text_size", 12)
         set(v) = sp.edit().putInt("text_size", v).apply()
@@ -29,19 +33,34 @@ class Prefs(context: Context) {
         get() = sp.getInt("accent", 0xFF7C9CFF.toInt())
         set(v) = sp.edit().putInt("accent", v).apply()
 
-    fun getFavorites(): MutableSet<String> =
-        sp.getStringSet("favorites", emptySet())?.toMutableSet() ?: mutableSetOf()
+    var showAppNames: Boolean
+        get() = sp.getBoolean("show_app_names", true)
+        set(v) = sp.edit().putBoolean("show_app_names", v).apply()
 
-    fun toggleFavorite(packageName: String): Boolean {
-        val favs = getFavorites()
-        val added = if (favs.contains(packageName)) {
-            favs.remove(packageName); false
+    var animations: Boolean
+        get() = sp.getBoolean("animations", true)
+        set(v) = sp.edit().putBoolean("animations", v).apply()
+
+    var pinned: MutableList<String>
+        get() = (sp.getString("pinned", "") ?: "")
+            .split("\n").filter { it.isNotBlank() }.toMutableList()
+        set(v) = sp.edit().putString("pinned", v.joinToString("\n")).apply()
+
+    fun isPinned(pkg: String): Boolean = pinned.contains(pkg)
+
+    fun togglePin(pkg: String): Boolean {
+        val list = pinned
+        val added = if (list.contains(pkg)) {
+            list.remove(pkg); false
         } else {
-            favs.add(packageName); true
+            list.add(pkg); true
         }
-        sp.edit().putStringSet("favorites", favs).apply()
+        pinned = list
         return added
     }
 
-    fun isFavorite(packageName: String): Boolean = getFavorites().contains(packageName)
+    fun removePin(pkg: String) {
+        val list = pinned
+        if (list.remove(pkg)) pinned = list
+    }
 }

@@ -6,7 +6,9 @@ import android.graphics.Color
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.MotionEvent
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
@@ -24,12 +26,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     private lateinit var allApps: List<AppEntry>
     private lateinit var appsAdapter: AppAdapter
-    private lateinit var favAdapter: AppAdapter
+    private lateinit var homeAdapter: AppAdapter
     private lateinit var appsList: RecyclerView
-    private lateinit var favList: RecyclerView
+    private lateinit var homeGrid: RecyclerView
     private lateinit var searchBox: EditText
-    private lateinit var favLabel: TextView
-    private lateinit var root: LinearLayout
+    private lateinit var root: android.widget.FrameLayout
+    private lateinit var homeLayer: View
+    private lateinit var drawerLayer: View
+    private lateinit var homeHint: TextView
+
+    private var drawerOpen = false
+    private var touchStartY = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,10 +44,12 @@ class MainActivity : AppCompatActivity() {
         prefs = Prefs(this)
 
         root = findViewById(R.id.root)
+        homeLayer = findViewById(R.id.homeLayer)
+        drawerLayer = findViewById(R.id.drawerLayer)
         searchBox = findViewById(R.id.searchBox)
         appsList = findViewById(R.id.appsList)
-        favList = findViewById(R.id.favoritesList)
-        favLabel = findViewById(R.id.favoritesLabel)
+        homeGrid = findViewById(R.id.homeGrid)
+        homeHint = findViewById(R.id.homeHint)
 
         findViewById<TextView>(R.id.dateText).text =
             SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())
@@ -48,10 +57,12 @@ class MainActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.btnSettings).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+        findViewById<ImageButton>(R.id.btnDrawer).setOnClickListener { openDrawer() }
 
         setupLists()
         loadApps()
         applyPrefs()
+        setupGestures()
 
         searchBox.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -66,38 +77,60 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         if (::prefs.isInitialized) {
             applyPrefs()
-            if (::allApps.isInitialized) refreshFavorites()
+            if (::allApps.isInitialized) {
+                refreshHome()
+                filterApps(searchBox.text?.toString().orEmpty())
+            }
+        }
+        if (prefs.animations) {
+            homeLayer.scaleX = 0.94f
+            homeLayer.scaleY = 0.94f
+            homeLayer.alpha = 0f
+            homeLayer.animate().scaleX(1f).scaleY(1f).alpha(1f)
+                .setDuration(220).setInterpolator(DecelerateInterpolator()).start()
         }
     }
 
     private fun setupLists() {
-        val onClick: (AppEntry) -> Unit = { launchApp(it) }
-        val onLong: (AppEntry) -> Unit = { toggleFav(it) }
-        appsAdapter = AppAdapter(emptyList(), prefs, onClick, onLong)
-        favAdapter = AppAdapter(emptyList(), prefs, onClick, onLong)
+        appsAdapter = AppAdapter(emptyList(), prefs, isHome = false,
+            onClick = { app, _ -> launchApp(app) },
+            onLongClick = { app -> togglePin(app) })
+        homeAdapter = AppAdapter(emptyList(), prefs, isHome = true,
+            onClick = { app, _ -> launchApp(app) },
+            onLongClick = { app -> unpin(app) })
         appsList.adapter = appsAdapter
-        favList.adapter = favAdapter
+        homeGrid.adapter = homeAdapter
     }
 
     private fun applyPrefs() {
-        val cols = prefs.columns.coerceIn(3, 7)
-        appsList.layoutManager = GridLayoutManager(this, cols)
-        favList.layoutManager = GridLayoutManager(this, cols)
-
+        homeGrid.layoutManager = GridLayoutManager(this, prefs.homeColumns.coerceIn(3, 6))
+        appsList.layoutManager = GridLayoutManager(this, prefs.columns.coerceIn(3, 7))
         searchBox.visibility = if (prefs.showSearch) View.VISIBLE else View.GONE
 
-        val dim = prefs.dim.coerceIn(0, 80)
-        val alpha = (dim * 255 / 100)
+        val alpha = (prefs.dim.coerceIn(0, 80) * 255 / 100)
         root.setBackgroundColor(Color.argb(alpha, 0, 0, 0))
 
         val accent = prefs.accent
-        favLabel.setTextColor(accent)
-        findViewById<TextView>(R.id.allAppsLabel).setTextColor(accent)
+        homeHint.setTextColor(Color.argb(136, Color.red(accent), Color.green(accent), Color.blue(accent)))
 
-        // refresh adapters to pick up text size / accent
         if (::allApps.isInitialized) {
+            refreshHome()
             filterApps(searchBox.text?.toString().orEmpty())
-            refreshFavorites()
+        }
+    }
+
+    private fun setupGestures() {
+        root.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { touchStartY = event.y; false }
+                MotionEvent.ACTION_UP -> {
+                    val dy = event.y - touchStartY
+                    if (!drawerOpen && dy < -120) openDrawer()
+                    else if (drawerOpen && dy > 120) closeDrawer()
+                    false
+                }
+                else -> false
+            }
         }
     }
 
@@ -113,11 +146,18 @@ class MainActivity : AppCompatActivity() {
                     icon = it.loadIcon(pm)
                 )
             }
-            .distinctBy { it.packageName + it.label }
+            .distinctBy { it.packageName }
             .sortedBy { it.label.lowercase(Locale.getDefault()) }
 
         appsAdapter.update(allApps)
-        refreshFavorites()
+        refreshHome()
+    }
+
+    private fun refreshHome() {
+        val pinnedSet = prefs.pinned
+        val pinnedApps = pinnedSet.mapNotNull { pkg -> allApps.find { it.packageName == pkg } }
+        homeAdapter.update(pinnedApps)
+        homeHint.visibility = if (pinnedApps.isEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun filterApps(query: String) {
@@ -126,40 +166,75 @@ class MainActivity : AppCompatActivity() {
             it.label.lowercase(Locale.getDefault()).contains(q)
         }
         appsAdapter.update(filtered)
-        if (filtered.isEmpty() && q.isNotEmpty()) {
-            // keep silent, empty list is clear enough
+    }
+
+    private fun togglePin(app: AppEntry) {
+        val added = prefs.togglePin(app.packageName)
+        refreshHome()
+        filterApps(searchBox.text?.toString().orEmpty())
+        val msg = if (added) "${app.label} fijado en el inicio" else "${app.label} quitado del inicio"
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun unpin(app: AppEntry) {
+        prefs.removePin(app.packageName)
+        refreshHome()
+        Toast.makeText(this, "${app.label} quitado del inicio", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun openDrawer() {
+        if (drawerOpen) return
+        drawerOpen = true
+        drawerLayer.visibility = View.VISIBLE
+        drawerLayer.translationY = drawerLayer.height.toFloat().takeIf { it > 0 } ?: 2000f
+        drawerLayer.alpha = 0.85f
+        val dur = if (prefs.animations) 260L else 0L
+        drawerLayer.animate().translationY(0f).alpha(1f).setDuration(dur)
+            .setInterpolator(DecelerateInterpolator()).start()
+        if (prefs.animations) {
+            homeLayer.animate().scaleX(0.9f).scaleY(0.9f).alpha(0f)
+                .setDuration(dur).setInterpolator(DecelerateInterpolator()).start()
+        } else {
+            homeLayer.alpha = 0f
         }
     }
 
-    private fun refreshFavorites() {
-        val favSet = prefs.getFavorites()
-        val favs = allApps.filter { favSet.contains(it.packageName) }
-        favAdapter.update(favs)
-        favLabel.visibility = if (favs.isEmpty()) View.GONE else View.VISIBLE
-        favList.visibility = if (favs.isEmpty()) View.GONE else View.VISIBLE
+    private fun closeDrawer() {
+        if (!drawerOpen) return
+        drawerOpen = false
+        val dur = if (prefs.animations) 220L else 0L
+        drawerLayer.animate().translationY(drawerLayer.height.toFloat()).alpha(0.85f)
+            .setDuration(dur).setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                drawerLayer.visibility = View.GONE
+                searchBox.setText("")
+            }.start()
+        homeLayer.animate().scaleX(1f).scaleY(1f).alpha(1f)
+            .setDuration(dur).setInterpolator(DecelerateInterpolator()).start()
     }
 
     private fun launchApp(app: AppEntry) {
         val intent = packageManager.getLaunchIntentForPackage(app.packageName)
-        if (intent != null) {
-            startActivity(intent)
-        } else {
+        if (intent == null) {
             Toast.makeText(this, "No se pudo abrir ${app.label}", Toast.LENGTH_SHORT).show()
+            return
         }
-    }
-
-    private fun toggleFav(app: AppEntry) {
-        val added = prefs.toggleFavorite(app.packageName)
-        val msg = if (added) "${app.label} agregado a favoritos" else "${app.label} quitado de favoritos"
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
-        refreshFavorites()
-        filterApps(searchBox.text?.toString().orEmpty())
+        if (drawerOpen) closeDrawer()
+        if (prefs.animations) {
+            homeLayer.animate().scaleX(0.85f).scaleY(0.85f).alpha(0f)
+                .setDuration(160).start()
+            overridePendingTransition(R.anim.app_open_enter, R.anim.app_open_exit)
+        }
+        startActivity(intent)
     }
 
     override fun onBackPressed() {
-        // Launcher: do nothing on back to avoid leaving home
-        if (searchBox.text.isNotEmpty()) {
+        if (drawerOpen) {
+            closeDrawer()
+        } else if (searchBox.text.isNotEmpty()) {
             searchBox.setText("")
         }
+        // en el inicio no salimos
     }
+
 }

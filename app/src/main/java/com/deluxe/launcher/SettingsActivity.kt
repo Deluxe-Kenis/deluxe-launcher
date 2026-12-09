@@ -3,7 +3,6 @@ package com.deluxe.launcher
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -16,13 +15,13 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
 
     private val accentOptions = listOf(
-        0xFF7C9CFF.toInt(), // blue
-        0xFF7EE7A0.toInt(), // green
-        0xFFFFB86B.toInt(), // orange
-        0xFFFF7A90.toInt(), // pink
-        0xFFE6E06A.toInt(), // yellow
-        0xFFB18CFF.toInt(), // purple
-        0xFFFFFFFF.toInt()  // white
+        0xFF7C9CFF.toInt(),
+        0xFF7EE7A0.toInt(),
+        0xFFFFB86B.toInt(),
+        0xFFFF7A90.toInt(),
+        0xFFE6E06A.toInt(),
+        0xFFB18CFF.toInt(),
+        0xFFFFFFFF.toInt()
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,16 +29,18 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(R.layout.activity_settings)
         prefs = Prefs(this)
 
-        val seekColumns = findViewById<SeekBar>(R.id.seekColumns)
-        val seekText = findViewById<SeekBar>(R.id.seekText)
-        val seekDim = findViewById<SeekBar>(R.id.seekDim)
-        val valColumns = findViewById<TextView>(R.id.valColumns)
-        val valText = findViewById<TextView>(R.id.valText)
-        val valDim = findViewById<TextView>(R.id.valDim)
-        val switchSearch = findViewById<SwitchCompat>(R.id.switchSearch)
-        val switchDark = findViewById<SwitchCompat>(R.id.switchDark)
-        val accentRow = findViewById<LinearLayout>(R.id.accentRow)
+        val seekHomeColumns = findViewById<SeekBar>(R.id.seekHomeColumns)
+        val valHomeColumns = findViewById<TextView>(R.id.valHomeColumns)
+        seekHomeColumns.progress = (prefs.homeColumns - 3).coerceIn(0, 3)
+        valHomeColumns.text = prefs.homeColumns.toString()
+        seekHomeColumns.setOnSeekBarChangeListener(simpleListener { p ->
+            val v = p + 3
+            valHomeColumns.text = v.toString()
+            prefs.homeColumns = v
+        })
 
+        val seekColumns = findViewById<SeekBar>(R.id.seekColumns)
+        val valColumns = findViewById<TextView>(R.id.valColumns)
         seekColumns.progress = (prefs.columns - 3).coerceIn(0, 4)
         valColumns.text = prefs.columns.toString()
         seekColumns.setOnSeekBarChangeListener(simpleListener { p ->
@@ -48,6 +49,8 @@ class SettingsActivity : AppCompatActivity() {
             prefs.columns = v
         })
 
+        val seekText = findViewById<SeekBar>(R.id.seekText)
+        val valText = findViewById<TextView>(R.id.valText)
         seekText.progress = (prefs.textSize - 10).coerceIn(0, 10)
         valText.text = "${prefs.textSize} sp"
         seekText.setOnSeekBarChangeListener(simpleListener { p ->
@@ -56,6 +59,8 @@ class SettingsActivity : AppCompatActivity() {
             prefs.textSize = v
         })
 
+        val seekDim = findViewById<SeekBar>(R.id.seekDim)
+        val valDim = findViewById<TextView>(R.id.valDim)
         seekDim.progress = prefs.dim.coerceIn(0, 80)
         valDim.text = "${prefs.dim}%"
         seekDim.setOnSeekBarChangeListener(simpleListener { p ->
@@ -63,13 +68,19 @@ class SettingsActivity : AppCompatActivity() {
             prefs.dim = p
         })
 
+        val switchSearch = findViewById<SwitchCompat>(R.id.switchSearch)
         switchSearch.isChecked = prefs.showSearch
-        switchSearch.setOnCheckedChangeListener { _, checked -> prefs.showSearch = checked }
+        switchSearch.setOnCheckedChangeListener { _, c -> prefs.showSearch = c }
 
-        switchDark.isChecked = prefs.darkTheme
-        switchDark.setOnCheckedChangeListener { _, checked -> prefs.darkTheme = checked }
+        val switchNames = findViewById<SwitchCompat>(R.id.switchNames)
+        switchNames.isChecked = prefs.showAppNames
+        switchNames.setOnCheckedChangeListener { _, c -> prefs.showAppNames = c }
 
-        buildAccentRow(accentRow)
+        val switchAnimations = findViewById<SwitchCompat>(R.id.switchAnimations)
+        switchAnimations.isChecked = prefs.animations
+        switchAnimations.setOnCheckedChangeListener { _, c -> prefs.animations = c }
+
+        buildAccentRow(findViewById(R.id.accentRow))
 
         findViewById<Button>(R.id.btnClose).setOnClickListener { finish() }
     }
